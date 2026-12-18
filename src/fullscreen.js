@@ -1,5 +1,5 @@
 // Keep the existing value buttons and their history handlers in the painting view.
-export function setupFullscreen(beforeEnter) {
+export function setupFullscreen(beforeEnter, mixing) {
   const $ = id => document.getElementById(id);
   const stage = document.querySelector('.stage');
   const viewport = $('dropzone'), canvas = $('preview');
@@ -23,6 +23,8 @@ export function setupFullscreen(beforeEnter) {
   function leave() {
     if (!active) return;
     active = false;
+    mixing.close();
+    $('mix-open').hidden = true;
     home.insertBefore(levels, next);
     peek.hidden = $('sample-toggle').getAttribute('aria-pressed') !== 'true';
     document.body.classList.remove('painting-view');
@@ -67,10 +69,10 @@ export function setupFullscreen(beforeEnter) {
   });
   document.addEventListener('keydown', event => {
     if (!active) return;
-    if (event.key === 'Escape') { event.preventDefault(); exit(); }
+    if (event.key === 'Escape') { event.preventDefault(); if (!mixing.back()) exit(); }
     if (event.key !== 'Tab') return;
     const buttons = [...stage.querySelectorAll('button:not(:disabled), select:not(:disabled), canvas[tabindex]')]
-      .filter(element => element.getClientRects().length);
+      .filter(element => !element.closest('[inert]') && element.getClientRects().length);
     const first = buttons[0], last = buttons.at(-1);
     if (event.shiftKey && (document.activeElement === first || !stage.contains(document.activeElement))) {
       event.preventDefault(); last.focus();

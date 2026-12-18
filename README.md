@@ -45,6 +45,21 @@ Chroma means how muted or intense a color appears.
 Chroma view shows neutral areas as dark and intense areas as light.
 Its light areas do not represent light values in the photograph.
 
+## Compare a paint mix in fullscreen
+
+Open Fullscreen and tap or drag over the color you want. Tap **Mix** on the sample to pin it.
+Drag the large swatch to the corner closest to your painting, or tap the arrows to move it.
+Hold a painted test strip beside the swatch under your painting light.
+
+- Tap the swatch or **Compare** to see darker and lighter, more muted and more intense, and neighboring hues. The center of every row is your sample. Neutral samples show only value.
+- Double-tap the swatch or tap the expand icon to see it alone on gray. Hold it to see the original photo, then release to return.
+- Tap the sun to compare screen white with white paper and adjust your device brightness by eye.
+- **Pick another** unlocks the image for sampling. Your A/B comparison pin stays separate.
+
+The comparisons use OKLCH lightness, chroma and hue to illustrate directions for your next mix.
+Colors outside the screen range can lose intensity. “At limit” marks an unavailable step.
+Screens emit light and paint reflects it, so judge the final stroke in the painting itself.
+
 ## Sample a photo value
 
 Select Sample value, then press or drag across the image.

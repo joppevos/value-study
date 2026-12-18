@@ -626,3 +626,111 @@ test('fullscreen inspects colors on press with the reading and image visible tog
   await page.locator('#exit-fullscreen').click();
   await expect(page.locator('#color-peek')).toBeHidden();
 });
+
+test('fullscreen mixing locks the sample separately from A and restores sampling on exit', async ({ page, isMobile }) => {
+  await load(page);
+  await page.locator('#sample-toggle').click();
+  await sample(page, 5 / 6);
+  await page.locator('#pin').click();
+  await page.locator('#fullscreen').click();
+  await expect(page.locator('#mix-open')).toBeHidden();
+  await sample(page, 1 / 6);
+  await page.locator('#mix-open').click();
+  const target = page.locator('#mix-target');
+  await expect(target).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  const box = await page.locator('#preview').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('#peek-color')).toContainText('#FF0000');
+  await page.locator('#mix-compare').click();
+  await expect(page.locator('.mix-row')).toHaveCount(3);
+  for (const center of await page.locator('.mix-strip span:nth-child(2)').all()) {
+    await expect(center).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  }
+  await expect(page.locator('#mix-rows')).toContainText('At limit');
+  await page.locator('#mix-compare').click();
+  if (isMobile) {
+    await target.tap();
+    await target.tap();
+  } else await target.dblclick();
+  await expect(page.locator('#mix-isolated')).toBeVisible();
+  await page.locator('#mix-back').click();
+  await page.locator('#mix-light').click();
+  await expect(page.locator('#mix-paper')).toContainText('white paper');
+  await page.locator('#mix-back').click();
+  await expect(target).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+  await page.locator('#mix-back').click();
+  await sample(page, 0.5);
+  await page.locator('#mix-open').click();
+  await expect(target).toHaveCSS('background-color', 'rgb(0, 255, 0)');
+  await page.locator('#exit-fullscreen').click();
+  await expect(page.locator('#mixing')).toBeHidden();
+  await expect(page.locator('#mix-open')).toBeHidden();
+  await expect(page.locator('.sample-card').first()).toContainText('#0000FF');
+  await expect(page.locator('.sample-card').last()).toContainText('#00FF00');
+  await sample(page, 1 / 6);
+  await expect(page.locator('.sample-card').last()).toContainText('#FF0000');
+});
+
+test('isolated study swatch temporarily reveals the original on hold and releases on cancel', async ({ page }) => {
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
+  await load(page);
+  await page.locator('#fullscreen').click();
+  await page.locator('#peek-source').selectOption('study');
+  await sample(page, 1 / 6);
+  await page.locator('#mix-open').click();
+  await page.locator('#mix-target').press('Enter');
+  await expect(page.locator('.mix-row')).toHaveCount(1);
+  await expect(page.locator('#mix-rows')).toContainText('Neutral');
+  await page.locator('#mix-expand').click();
+  const isolated = page.locator('#mix-isolated');
+  await expect(isolated.locator('span')).toHaveCSS('background-color', 'rgb(54, 54, 54)');
+  await isolated.focus();
+  await page.keyboard.down('Space');
+  expect(await pixel(page)).toEqual([255, 0, 0, 255]);
+  await page.keyboard.up('Space');
+  expect(await pixel(page)).toEqual([54, 54, 54, 255]);
+  await isolated.hover();
+  await page.mouse.down();
+  expect(await pixel(page)).toEqual([255, 0, 0, 255]);
+  await isolated.dispatchEvent('pointercancel');
+  expect(await pixel(page)).toEqual([54, 54, 54, 255]);
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#mix-target')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#preview')).toBeFocused();
+  await expect(page.locator('#peek-source')).toHaveValue('study');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#fullscreen')).toBeFocused();
+});
+
+test('pinned color can be dragged or moved between corners and fits after rotation', async ({ page }) => {
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
+  await load(page);
+  await page.locator('#fullscreen').click();
+  await sample(page, 1 / 6);
+  await page.locator('#mix-open').click();
+  const panel = page.locator('#mixing');
+  await page.locator('#mix-target').hover();
+  await page.mouse.down();
+  await page.mouse.move(24, 110, { steps: 4 });
+  await page.mouse.up();
+  await expect(panel).toHaveAttribute('data-corner', 'top-left');
+  await expect(page.locator('#mix-rows')).toBeHidden();
+  await page.locator('#mix-target').click();
+  for (const [width, height] of [[820, 1180], [1180, 820], [320, 568], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator('#mix-move').click();
+    for (const id of ['mix-dock', 'mix-rows', 'exit-fullscreen', 'mix-back']) {
+      const box = await page.locator('#' + id).boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(height + 1);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    const rows = await page.locator('#mix-rows').boundingBox();
+    expect(rows.y).toBeGreaterThanOrEqual((await panel.boundingBox()).y);
+  }
+  await expect(panel).toHaveAttribute('data-corner', 'top-left');
+});

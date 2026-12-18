@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultBoundaries, valueGroup, groupCounts, processImage } from './process.js';
-import { describeColor, sampleArea, compareColors } from './color.js';
+import { describeColor, sampleArea, compareColors, mixingComparisons } from './color.js';
 
 const defaults = { mode: 'value', brightness: 0, contrast: 0, median: 0, levels: 0 };
 
@@ -77,4 +77,36 @@ test('comparison describes value, chroma, and shortest hue distance', () => {
   assert.match(compareColors(first, second), /more muted/);
   assert.match(compareColors(first, second), /20° apart/);
   assert.doesNotMatch(compareColors(first, { ...second, hue: null }), /apart/);
+});
+
+test('mixing rows keep the sampled center and vary value, chroma and hue in order', () => {
+  const sample = describeColor([209, 125, 78]);
+  const rows = mixingComparisons(sample);
+  assert.deepEqual(rows.map(row => row.name), ['Value', 'Chroma', 'Hue']);
+  for (const { colors } of rows) assert.equal(colors[1], '#d17d4e');
+  const read = hex => describeColor(hex.slice(1).match(/../g).map(channel => parseInt(channel, 16)));
+  const [values, chromas, hues] = rows.map(row => row.colors.map(read));
+  assert.ok(values[0].value < sample.value && sample.value < values[2].value);
+  assert.ok(chromas[0].chroma < sample.chroma && sample.chroma < chromas[2].chroma);
+  assert.ok(hues[0].hue < sample.hue && sample.hue < hues[2].hue);
+  for (const color of [...chromas, ...hues]) assert.ok(Math.abs(color.lightness - sample.lightness) < 0.2);
+  assert.equal(rows[2].left, 'Toward red');
+  assert.equal(rows[2].right, 'Toward yellow');
+});
+
+test('mixing handles neutrals, near-black, saturated blue, and the hue wheel seam', () => {
+  const rows = rgb => mixingComparisons(describeColor(rgb));
+  assert.equal(rows([128, 128, 128]).length, 1);
+  assert.equal(rows([0, 0, 0])[0].colors[0], null);
+  assert.equal(rows([255, 255, 255])[0].colors[2], null);
+  assert.equal(rows([0, 0, 255])[0].colors[0], '#0000bf');
+  assert.equal(rows([255, 0, 0])[1].colors[2], null);
+  const pink = rows([200, 80, 130])[2];
+  assert.equal(pink.left, 'Toward magenta');
+  assert.equal(pink.right, 'Toward red');
+  for (const rgb of [[1, 0, 1], [1, 1, 1], [255, 255, 0], [255, 0, 255]]) {
+    for (const row of rows(rgb)) {
+      for (const hex of row.colors) if (hex !== null) assert.match(hex, /^#[0-9a-f]{6}$/);
+    }
+  }
 });

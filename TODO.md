@@ -16,6 +16,8 @@ Relevant tests cover known pixels and image edges. Browser and device validation
 - [x] Add a simple Color view for detail smoothing in color. Keep palette reduction and the smoothing-method selector out of the interface.
 - [x] Add a compact photo value scale with estimated Munsell readings, independent swatch counts, and tap, drag, or keyboard sampling.
 - [x] Keep original comparison, squint, and color sampling together beneath the image with touch-sized buttons.
+- [x] Pin a fullscreen color beside a painted test strip and compare value, chroma, and hue visually.
+- [ ] Try the pinned swatch with artists on physical iPads in portrait and landscape. Check whether the variations help them choose their next change with real references, especially muted skin tones and intense greens.
 - [x] Keep value groups visible and put the histogram and light and shadow adjustments behind disclosures.
 - [x] Reopen older Color studies in the simple Color view without hidden palette or chroma edits. Retain framing, smoothing, and value settings.
 - [ ] Revisit palette reduction only after artist trials with green images, skin tones, and real paintings show useful color relationships. See AGENTS.md for the decision.

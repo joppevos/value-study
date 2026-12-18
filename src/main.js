@@ -4,6 +4,7 @@ import { sampleArea, compareColors } from './color.js';
 import { studyDefaults } from './study.js';
 import { sanitizeState } from './state.js';
 import { setupWorkspace } from './workspace.js';
+import { setupMixing } from './mixing.js';
 import { setupFullscreen } from './fullscreen.js';
 import { samplePhotoValue, valueScale, nearestValueStep } from './value-scale.js';
 
@@ -36,7 +37,7 @@ document.querySelector('#app').innerHTML = `
         <div id="busy" hidden>Developing your study…</div>
       </div>
       <section id="companion" class="companion" hidden aria-label="Second image"><h2 id="companion-label">Painting</h2><canvas id="companion-preview" aria-label="Second study"></canvas><p id="companion-status" role="status"></p></section></div>
-      <div id="color-peek" class="color-peek" role="status" aria-live="polite" hidden><span id="peek-swatch" class="peek-swatch" aria-hidden="true"></span><div><strong id="peek-color">Press or drag to inspect a color</strong><span id="peek-reading">Photo color · averaged over a small area</span></div><label>Sample from<select id="peek-source" aria-label="Quick sample source"><option value="original">Original photo</option><option value="study">Processed study</option></select></label></div>
+      <div id="color-peek" class="color-peek" role="status" aria-live="polite" hidden><div id="peek-swatch" class="peek-swatch"><button id="mix-open" aria-label="Mix with this pinned color" hidden>Mix</button></div><div><strong id="peek-color">Press or drag to inspect a color</strong><span id="peek-reading">Photo color · averaged over a small area</span></div><label>Sample from<select id="peek-source" aria-label="Quick sample source"><option value="original">Original photo</option><option value="study">Processed study</option></select></label></div>
       <div class="stage-bottom visually-hidden"><span id="status" role="status" aria-live="polite">No image open.</span></div>
       <div class="sample-toolbar" role="group" aria-label="Observe and compare"><button id="compare" class="button" disabled>Hold to see original</button><button id="squint" class="button" disabled aria-pressed="false">Hold to squint</button><button id="value-toggle" class="button" aria-pressed="false" disabled>Sample value</button><button id="sample-toggle" class="button" aria-pressed="false" disabled>⊙ Sample colors</button><span id="sample-help" class="visually-hidden">Compare colors from a small area, not a single pixel.</span></div>
       <section id="sampler" class="sampler" aria-label="Color comparison" hidden>
@@ -150,6 +151,7 @@ function render() {
   if (processing) { worker.terminate(); worker = makeWorker(); }
   processing = true;
   $('busy').hidden = false;
+  $('mix-open').disabled = true;
   $('save').disabled = true;
   $('group-buttons').querySelectorAll('button').forEach(button => { button.disabled = true; });
   worker.postMessage({ id: requestId, pixels: source.data, width: source.width, height: source.height,
@@ -168,6 +170,7 @@ function receiveStudy({ data }) {
   counts = data.counts;
   $('dimensions').textContent = `${data.width} × ${data.height}`;
   $('busy').hidden = true; $('save').disabled = false;
+  $('mix-open').disabled = false;
 
   $('gamut-note').textContent = data.gamutCount ? `${(data.gamutCount / (data.width * data.height) * 100).toFixed(1)}% of pixels reached the display limit. Their chroma was reduced at the same model lightness.` : 'The requested colors fit the display range.';
   drawHistogram(); updateGroups();
@@ -359,6 +362,7 @@ $('squint').onkeyup = () => squint(false);
 window.addEventListener('blur', () => squint(false));
 
 function clearSamples() {
+  mixing.close();
   if (samplePointer !== null && canvas.hasPointerCapture(samplePointer)) canvas.releasePointerCapture(samplePointer);
   samplePointer = null;
   currentSample = null; pinnedSample = null; samplePoint = null;
@@ -454,6 +458,7 @@ function updateSamples() {
   updateValueScale();
   $('color-peek').hidden = (!sampling || sampleKind !== 'color') && !document.body.classList.contains('painting-view');
   const peekSample = sampling && sampleKind === 'color' ? currentSample : null;
+  $('mix-open').hidden = !peekSample || !document.body.classList.contains('painting-view');
   $('peek-swatch').style.background = peekSample?.hex ?? 'transparent';
   $('peek-color').textContent = peekSample ? `${peekSample.hex.toUpperCase()} · ${peekSample.origin === 'Original' ? 'Original photo' : 'Processed study'}` : 'Press or drag to inspect a color';
   $('peek-reading').textContent = peekSample ? `Hue ${peekSample.hue === null ? 'neutral' : `${Math.round(peekSample.hue)}°`} · Chroma ${peekSample.chroma.toFixed(3)} · Value ${peekSample.value.toFixed(1)} / 100` : 'Photo color · averaged over a small area';
@@ -495,6 +500,7 @@ for (const id of ['modes', 'levels', 'even-boundaries', 'reset', 'flip', 'rotate
   element.addEventListener('click', () => { finishGesture(); before = snapshot(); }, true);
   element.addEventListener('click', () => record(before));
 }
+const mixing = setupMixing(() => sampling && sampleKind === 'color' && finishedId === requestId ? currentSample : null, compare);
 setupFullscreen(() => {
   finishGesture();
   if (sampling) toggleSampling(sampleKind);
@@ -502,7 +508,7 @@ setupFullscreen(() => {
   highlightedGroup = null;
   compare(false); squint(false); draw();
   if (wasIsolated) { updateGroups(); render(); }
-});
+}, mixing);
 let workspace = setupWorkspace({
   get: () => ({ source, originalFile, state: snapshot(), ready: !!processedImage && finishedId === requestId, processedImage, name: $('image-label').textContent }),
   restore: state => { finishGesture(); const before = snapshot(); restore(state); record(before); },

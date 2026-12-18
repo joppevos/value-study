@@ -69,9 +69,13 @@ export function rgbFromOklab(lightness, a, b) {
 
 export function adjustChroma(rgb, factor) {
   const color = describeColor(rgb);
-  const angle = (color.hue ?? 0) * Math.PI / 180;
-  const target = color.chroma * factor;
-  const convert = chroma => rgbFromOklab(color.lightness / 100, Math.cos(angle) * chroma, Math.sin(angle) * chroma);
+  return displayColor(color.lightness, color.chroma * factor, color.hue);
+}
+
+// OKLCH in the same units as describeColor. Reduce chroma until the color fits sRGB.
+function displayColor(lightness, target, hue) {
+  const angle = (hue ?? 0) * Math.PI / 180;
+  const convert = chroma => rgbFromOklab(lightness / 100, Math.cos(angle) * chroma, Math.sin(angle) * chroma);
   const fits = values => values.every(value => value >= -0.01 && value <= 255.01);
   let result = convert(target);
   const limited = !fits(result);
@@ -84,4 +88,40 @@ export function adjustChroma(rgb, factor) {
     result = convert(low);
   }
   return { rgb: result.map(value => Math.max(0, Math.min(255, Math.round(value)))), limited };
+}
+
+// Name the direction of a hue shift using approximate landmarks on the OKLCH wheel.
+const landmarks = [[0, 'pink'], [29, 'red'], [60, 'orange'], [105, 'yellow'],
+  [145, 'green'], [195, 'cyan'], [260, 'blue'], [305, 'violet'], [335, 'magenta']];
+
+export function mixingComparisons(sample) {
+  const { lightness, chroma, hue } = sample;
+  const colorAt = (l, c, h) => describeColor(displayColor(l, c, h).rgb);
+  let darker = colorAt(Math.max(0, lightness - 10), chroma, hue);
+  // Very saturated blues can become lighter in the study's weighted grayscale
+  // when gamut mapping adds green. Fall back to shading the source directly.
+  if (darker.value >= sample.value) darker = describeColor(sample.rgb.map(channel => Math.floor(channel * 0.75)));
+  const lighter = colorAt(Math.min(100, lightness + 10), chroma, hue);
+  const rows = [{
+    name: 'Value', left: 'Darker', right: 'Lighter',
+    colors: [darker.value < sample.value ? darker.hex : null, sample.hex, lighter.value > sample.value ? lighter.hex : null],
+  }];
+  // There is no meaningful direction for increasing chroma without a hue.
+  if (hue === null) return rows;
+  const muted = colorAt(lightness, Math.max(0, chroma - 0.05), hue);
+  const intense = colorAt(lightness, chroma + 0.05, hue);
+  rows.push({
+    name: 'Chroma', left: 'More muted', right: 'More intense',
+    colors: [muted.hex, sample.hex, intense.chroma > chroma + 0.002 ? intense.hex : null],
+  });
+  function neighbor(direction) {
+    const distance = angle => ((angle - hue) * direction + 360) % 360;
+    const [angle, name] = landmarks.filter(([a]) => distance(a) >= 12)
+      .sort(([a], [b]) => distance(a) - distance(b))[0];
+    const shifted = colorAt(lightness, chroma, hue + direction * Math.min(25, distance(angle)));
+    return { label: `Toward ${name}`, hex: shifted.hue === null || shifted.hex === sample.hex ? null : shifted.hex };
+  }
+  const left = neighbor(-1), right = neighbor(1);
+  rows.push({ name: 'Hue', left: left.label, right: right.label, colors: [left.hex, sample.hex, right.hex] });
+  return rows;
 }
