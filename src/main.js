@@ -4,6 +4,7 @@ import { sampleArea, compareColors } from './color.js';
 import { studyDefaults } from './study.js';
 import { sanitizeState } from './state.js';
 import { setupWorkspace } from './workspace.js';
+import { setupPractice } from './practice.js';
 import { setupMixing } from './mixing.js';
 import { setupFullscreen } from './fullscreen.js';
 import { samplePhotoValue, valueScale, nearestValueStep } from './value-scale.js';
@@ -25,12 +26,13 @@ function slider(id, label, min, max, value) {
 }
 
 document.querySelector('#app').innerHTML = `
-<header><a class="brand" href="./"><span class="brand-mark">◐</span> still</a><span class="private">Photos stay on this device</span></header>
+<header><a class="brand" href="./"><span class="brand-mark">◐</span> still</a><span class="private">Photos stay on this device</span><button class="button practice-open">Practice</button></header>
 <main>
   <div class="workspace">
     <section class="stage" aria-label="Image preview">
       <div class="stage-top"><span id="image-label">Image</span><span id="dimensions"></span><button id="fullscreen" class="button" disabled aria-expanded="false">Fullscreen</button><button id="change-image" class="button upload secondary" aria-label="Open another image">${icon} Open image</button></div>
       <div id="painting-toolbar" hidden><div id="painting-values"><span id="painting-values-label">Value groups</span></div><button id="exit-fullscreen" class="button">Exit fullscreen</button></div>
+      <div id="practice-guide" hidden></div>
       <div class="comparison-pair"><div class="viewport" id="dropzone">
         <div class="empty"><h1>Open a photo</h1><p>Choose a file, take a photo, or drop one here.</p><div class="empty-actions"><button class="button primary upload">${icon} Choose image</button><button class="button camera">Take a photo</button></div><small>JPG, PNG, WebP & other browser-supported images</small></div>
         <div class="canvas-wrap" hidden><canvas id="preview" tabindex="0" aria-label="Study preview. Enable Sample colors to inspect colors with a tap or keyboard." aria-describedby="sample-help"></canvas><span id="sample-marker" hidden aria-hidden="true"></span><span id="photo-value-badge" hidden></span><svg id="grid-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg></div>
@@ -54,6 +56,7 @@ document.querySelector('#app').innerHTML = `
         <details class="sample-info"><summary>About photo value</summary><p class="sample-note">Estimated Munsell value of the photo, from 0 black to 10 white. Swatch count does not change the image or value groups. Lighting, exposure, and your screen affect comparison.</p></details>
       </section>
       <div id="grid-controls" class="grid-tools"><span id="grid-label">Grid</span><div id="grid" class="segments" role="group" aria-labelledby="grid-label"><button data-grid="none" aria-pressed="true" class="active">Off</button><button data-grid="center" aria-pressed="false">Center</button><button data-grid="thirds" aria-pressed="false">Thirds</button></div></div>
+      <button class="button practice-open compact-practice">Practice</button>
       <details class="workspace-tools"><summary>Compare photos & save studies</summary><div id="workspace-tools"></div></details>
     </section>
     <aside>
@@ -67,7 +70,9 @@ document.querySelector('#app').innerHTML = `
         <section id="chroma-adjustment" class="control-section" hidden>${slider('chroma', 'Chroma adjustment', -100, 100, 0)}<p>Adjusts OKLCH chroma while keeping model lightness before rounding. Display limits can reduce the requested intensity.</p><p id="gamut-note" role="status"></p></section>
         <details class="control-section" id="light-adjustments"><summary>Adjust light & shadow</summary>${slider('brightness', 'Brightness', -100, 100, 0)}${slider('contrast', 'Contrast', -100, 100, 0)}</details>
         <section class="control-section">${slider('median', 'Detail smoothing', 0, 12, 0)}<div class="range-labels"><span>Original detail</span><span>Broad shapes</span></div></section>
-        <details class="control-section"><summary>Framing</summary><p>Crop edges use percentages of the original photo. Rotation follows crop. Undo restores the earlier framing.</p><div class="framing-buttons"><button id="flip" class="button" aria-pressed="false">Flip horizontally</button><button id="rotate" class="button">Rotate 90°</button></div>${slider('cropLeft', 'Left edge (%)', 0, 99, 0)}${slider('cropRight', 'Right edge (%)', 1, 100, 100)}${slider('cropTop', 'Top edge (%)', 0, 99, 0)}${slider('cropBottom', 'Bottom edge (%)', 1, 100, 100)}</details>
+        <details class="control-section"><summary>Framing</summary>
+          <label class="select-label">Canvas<select id="frame"><option value="free">Free crop</option><option value="landscape">7 × 5 landscape</option><option value="portrait">5 × 7 portrait</option></select></label>
+          <p>Still centers the canvas inside the crop. Adjust the edges to move the frame. Rotation comes last.</p><div class="framing-buttons"><button id="flip" class="button" aria-pressed="false">Flip horizontally</button><button id="rotate" class="button">Rotate 90°</button></div>${slider('cropLeft', 'Left edge (%)', 0, 99, 0)}${slider('cropRight', 'Right edge (%)', 1, 100, 100)}${slider('cropTop', 'Top edge (%)', 0, 99, 0)}${slider('cropBottom', 'Bottom edge (%)', 1, 100, 100)}</details>
       </fieldset>
       <div class="export"><button id="save" class="button primary" disabled>↓ Save study</button><span id="export-help">PNG image · up to 1600 px</span></div>
     </aside>
@@ -140,7 +145,7 @@ $('controls').addEventListener('focusout', finishGesture);
 document.addEventListener('keydown', event => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'z') return;
   if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-  if (!source) return;
+  if (!source || document.querySelector('dialog[open]')) return;
   event.preventDefault(); travelHistory(!event.shiftKey);
 });
 
@@ -152,7 +157,7 @@ function render() {
   processing = true;
   $('busy').hidden = false;
   $('mix-open').disabled = true;
-  $('save').disabled = true;
+  $('save').disabled = $('finish-practice').disabled = true;
   $('group-buttons').querySelectorAll('button').forEach(button => { button.disabled = true; });
   worker.postMessage({ id: requestId, pixels: source.data, width: source.width, height: source.height,
     settings: { ...settings, boundaries: [...boundaries()] }, options: { highlightedGroup, outlines } });
@@ -169,7 +174,7 @@ function receiveStudy({ data }) {
   previewImage = new ImageData(data.preview, data.width, data.height);
   counts = data.counts;
   $('dimensions').textContent = `${data.width} × ${data.height}`;
-  $('busy').hidden = true; $('save').disabled = false;
+  $('busy').hidden = true; $('save').disabled = $('finish-practice').disabled = false;
   $('mix-open').disabled = false;
 
   $('gamut-note').textContent = data.gamutCount ? `${(data.gamutCount / (data.width * data.height) * 100).toFixed(1)}% of pixels reached the display limit. Their chroma was reduced at the same model lightness.` : 'The requested colors fit the display range.';
@@ -202,13 +207,13 @@ function draw() {
 
 function showError(message) { $('error').textContent = message; $('error').hidden = false; }
 let loadId = 0;
-async function load(file) {
+async function load(file, practiceSignal) {
   if (!file) return;
   const currentLoad = ++loadId;
   const url = URL.createObjectURL(file);
   try {
     const image = new Image(); image.src = url; await image.decode();
-    if (currentLoad !== loadId) return;
+    if (currentLoad !== loadId || practiceSignal?.aborted) return;
     const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -227,7 +232,15 @@ async function load(file) {
     $('image-label').textContent = file.name || 'YOUR PHOTO';
     $('dimensions').textContent = `${canvas.width} × ${canvas.height}`;
     $('error').hidden = true;
-    updateGroups(); workspace?.imageOpened(); render();
+    practice.stop();
+    workspace.imageOpened();
+    if (practiceSignal) {
+      outlines = $('outlines').checked = false;
+      restore({ settings: { mode: 'color', frame: source.width >= source.height ? 'landscape' : 'portrait' } });
+    } else {
+      updateGroups(); render();
+    }
+    return true;
   } catch {
     if (currentLoad === loadId) showError('This image could not be opened. Try a JPG, PNG, or WebP image.');
   } finally { URL.revokeObjectURL(url); }
@@ -246,6 +259,7 @@ for (const key of ['brightness', 'contrast', 'median', 'chroma', 'cropLeft', 'cr
 };
 
 function updateControls() {
+  $('frame').value = settings.frame;
   document.querySelectorAll('[data-mode]').forEach(button => {
     const active = button.dataset.mode === settings.mode;
     button.classList.toggle('active', active); button.setAttribute('aria-pressed', active);
@@ -311,6 +325,11 @@ $('group-grays').oninput = event => {
   $(`gray-${i}-value`).textContent = event.target.value; render();
 };
 $('outlines').onchange = event => { outlines = event.target.checked; render(); };
+$('frame').onchange = () => {
+  const before = snapshot();
+  settings.frame = $('frame').value;
+  clearSamples(); render(); record(before);
+};
 $('flip').onclick = () => { settings.flip = !settings.flip; clearSamples(); updateControls(); render(); };
 $('rotate').onclick = () => { settings.rotation = (settings.rotation + 1) % 4; clearSamples(); updateControls(); render(); };
 
@@ -509,11 +528,17 @@ setupFullscreen(() => {
   compare(false); squint(false); draw();
   if (wasIsolated) { updateGroups(); render(); }
 }, mixing);
+const practice = setupPractice({
+  load,
+  currentFile: () => originalFile,
+  reference: () => displaySource,
+});
 let workspace = setupWorkspace({
   get: () => ({ source, originalFile, state: snapshot(), ready: !!processedImage && finishedId === requestId, processedImage, name: $('image-label').textContent }),
   restore: state => { finishGesture(); const before = snapshot(); restore(state); record(before); },
   load,
   replace: image => {
+    practice.stop();
     source = image.source; originalFile = image.originalFile;
     processedImage = null; displaySource = null; previewImage = null; currentResult = null;
     gestureStart = null; undoStack.length = 0; redoStack.length = 0;

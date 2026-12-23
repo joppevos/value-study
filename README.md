@@ -45,6 +45,54 @@ Chroma means how muted or intense a color appears.
 Chroma view shows neutral areas as dark and intense areas as light.
 Its light areas do not represent light values in the photograph.
 
+## Practice a 30-minute study
+
+Open Practice and choose a reference. You can select several photos at once.
+Still keeps the list of selected files until you close or reload the page.
+Change the question to suit your study. Select Start 30 min.
+Still opens the reference in color and centers a 5 × 7 or 7 × 5 frame.
+Open Framing to move the crop, switch orientation or select Free crop.
+
+The guide suggests when to look, paint the big shapes, compare colors and step back.
+You can finish early or keep painting after 30 minutes.
+Select Finish to compare a photo of your painting with the framed original.
+Write one reminder for next time and select Save to journal.
+
+The journal stores the comparison images and note in this browser on this device.
+The next study shows your most recent reminder.
+Practice counts studies from Monday, with no weekly target.
+To review or delete entries, open Practice and select Journal.
+Keep your own copies of the photos. Clearing browser storage removes the journal.
+
+## Use a private reference folder
+
+On a computer with the network folder mounted, build Still and start the local server.
+Replace the example path with the mounted `master-copies` folder.
+
+```sh
+npm run build
+npm run practice -- '/path/to/art/ref/master-copies'
+```
+
+Open `http://127.0.0.1:4174/`. Practice suggests the first study you have not saved yet.
+The server reads only the reference images listed in `src/practice-cards.js`.
+The public build does not include these images or cards.
+
+Practice lists paintings only. The Menzel sketches stay in `master-copies` for drawing practice outside Still.
+The Dalessio studies use the `5x7` folder. Use `Originals` to see the full paintings.
+
+To use the collection on a phone or tablet, sign in to Tailscale on both devices.
+In another terminal, run `tailscale serve status`. If port 443 is free, run:
+
+```sh
+tailscale serve --https=443 http://127.0.0.1:4174
+```
+
+Open the printed HTTPS address on your device.
+People who can reach this service on your private Tailscale network can see the references.
+Keep the computer awake and the network folder mounted. Press Ctrl+C to stop sharing.
+The journal does not sync. Use the same browser and address to see earlier entries.
+
 ## Compare a paint mix in fullscreen
 
 Open Fullscreen and tap or drag over the color you want. Tap **Mix** on the sample to pin it.

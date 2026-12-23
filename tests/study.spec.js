@@ -267,6 +267,35 @@ test('framing changes sampling coordinates, exports, and undo together', async (
   await expect(page.locator('#dimensions')).toHaveText('300 × 200');
 });
 
+test('practice keeps the framed original and an optional painting separate from value edits', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await page.locator('#practice-files').setInputFiles(fixture);
+  await page.locator('#intention').fill('Compare red with green.');
+  await page.locator('#practice-start').click(); await ready(page);
+  await expect(page.locator('#dimensions')).toHaveText('280 × 200');
+  expect(await pixel(page)).toEqual([255, 0, 0, 255]);
+  await page.locator('[data-mode=\"value\"]').click(); await ready(page);
+  await page.locator('#finish-practice').click();
+  expect(await page.locator('#review-reference').evaluate(canvas => [...canvas.getContext('2d').getImageData(10, 10, 1, 1).data])).toEqual([255, 0, 0, 255]);
+  await page.locator('#painting-file').setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('not a photo') });
+  await expect(page.locator('#practice-message')).toContainText('could not open');
+  await page.locator('#painting-file').setInputFiles(fixture);
+  await expect(page.locator('#review-photo')).toBeVisible();
+  await page.locator('#lesson').fill('Keep the greens together.');
+  await page.locator('#save-practice').click();
+  await expect(page.locator('#entries img')).toHaveCount(2);
+  await page.reload();
+  await page.getByRole('button', { name: 'Practice', exact: true }).click();
+  await expect(page.locator('#last-lesson')).toContainText('Keep the greens together.');
+  await page.locator('#show-journal').click();
+  await expect(page.locator('#entries')).toContainText('Compare red with green.');
+  await expect(page.locator('#entries img')).toHaveCount(2);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('#entries img')).toHaveCount(0);
+});
+
 test('comparison supports independent and linked adjustments and switching the edited photo', async ({ page }) => {
   await load(page); await reveal(page, 'add-companion');
   await page.locator('#companion-file').setInputFiles({ ...fixture, name: 'painting.svg' }); await companionReady(page);

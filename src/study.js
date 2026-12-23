@@ -4,15 +4,25 @@ import { defaultBoundaries, medianFilter, valueGroup } from './process.js';
 export const studyDefaults = {
   mode: 'value', levels: 0, brightness: 0, contrast: 0, median: 0,
   smoothing: 'source', palette: 0, chroma: 0, flip: false, rotation: 0,
-  cropLeft: 0, cropTop: 0, cropRight: 100, cropBottom: 100, groupGrays: {},
+  cropLeft: 0, cropTop: 0, cropRight: 100, cropBottom: 100, frame: 'free', groupGrays: {},
 };
 
 export function transformImage(data, width, height, settings) {
-  const left = Math.min(width - 1, Math.floor(width * (settings.cropLeft ?? 0) / 100));
-  const top = Math.min(height - 1, Math.floor(height * (settings.cropTop ?? 0) / 100));
+  let left = Math.min(width - 1, Math.floor(width * (settings.cropLeft ?? 0) / 100));
+  let top = Math.min(height - 1, Math.floor(height * (settings.cropTop ?? 0) / 100));
   const right = Math.max(left + 1, Math.min(width, Math.ceil(width * (settings.cropRight ?? 100) / 100)));
   const bottom = Math.max(top + 1, Math.min(height, Math.ceil(height * (settings.cropBottom ?? 100) / 100)));
-  const w = right - left, h = bottom - top;
+  let w = right - left, h = bottom - top;
+  // Fit the panel inside the manual crop before rotating or flipping it.
+  if (settings.frame === 'landscape' || settings.frame === 'portrait') {
+    const ratio = settings.frame === 'landscape' ? 7 / 5 : 5 / 7;
+    const fitWidth = Math.max(1, Math.min(w, Math.round(h * ratio)));
+    const fitHeight = Math.max(1, Math.min(h, Math.round(w / ratio)));
+    left += Math.floor((w - fitWidth) / 2);
+    top += Math.floor((h - fitHeight) / 2);
+    w = fitWidth;
+    h = fitHeight;
+  }
   const turns = ((settings.rotation ?? 0) % 4 + 4) % 4;
   const outWidth = turns % 2 ? h : w, outHeight = turns % 2 ? w : h;
   const output = new Uint8ClampedArray(outWidth * outHeight * 4);

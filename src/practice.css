@@ -1,0 +1,49 @@
+.practice-open, #practice-guide .button, #practice .button { min-height:44px; padding:10px 16px; }
+.practice-open { background:var(--control); }
+header .private { margin-left:auto; margin-right:20px; }
+.compact-practice, body.painting-view #practice-guide, body:has(#practice-guide:not([hidden])) .practice-open { display:none; }
+#practice-guide { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:10px 16px; background:var(--control); }
+#practice-time, #practice-progress { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+#practice-question { line-height:1.45; color:var(--ink); margin-top:3px; overflow-wrap:anywhere; }
+#practice { width:min(900px, 96vw); max-width:none; max-height:94dvh; padding:20px 24px 24px; color:var(--ink); background:var(--surface); border:1px solid #ffffff36; border-radius:14px; overscroll-behavior:contain; }
+#practice::backdrop { background:#151515a8; }
+body:has(#practice[open]) { overflow:hidden; }
+#practice h2 { font-size:21px; font-weight:550; margin:0; letter-spacing:-.4px; }
+#practice p { line-height:1.5; margin:10px 0; overflow-wrap:anywhere; }
+#practice p:empty { display:none; }
+#practice a, #practice .text-button { color:inherit; font-size:14px; text-underline-offset:3px; }
+#practice .button:not(.primary), #practice select { border-color:#ffffff40; }
+#practice .button:not(.primary):not(:hover) { background:var(--control); }
+.practice-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.practice-row strong { font-size:14px; font-weight:550; overflow-wrap:anywhere; }
+.practice-layout { display:grid; grid-template-columns:minmax(0, 1.45fr) minmax(0, 1fr); align-items:center; gap:24px; }
+.practice-preview { display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center; min-height:180px; }
+.practice-preview img { width:100%; max-height:55dvh; object-fit:contain; display:block; }
+.practice-copy select, #practice textarea { display:block; font-size:16px; width:100%; }
+#card-list, #frame {
+  appearance:none; padding-right:30px; text-overflow:ellipsis;
+  background:linear-gradient(45deg, transparent 50%, currentColor 50%) right 16px center / 5px 5px no-repeat,
+             linear-gradient(135deg, currentColor 50%, transparent 50%) right 11px center / 5px 5px no-repeat var(--control);
+}
+#practice label { display:block; font-size:14px; margin:18px 0 7px; }
+#practice textarea { resize:vertical; border:1px solid #ffffff50; border-radius:6px; background:#595959; color:inherit; font-family:inherit; line-height:1.4; padding:10px; }
+#practice-tip :first-child { font-weight:600; }
+#practice-start { margin-top:8px; width:100%; }
+#practice article { border-top:1px solid #ffffff40; padding:10px 0; }
+.practice-pair { display:flex; justify-content:center; align-items:center; gap:10px; margin:14px 0; }
+.practice-pair > * { min-width:0; width:100%; height:auto; max-height:44dvh; object-fit:contain; box-shadow:none; }
+@media (max-width:1100px) {
+  body.has-image:not(.painting-view) .compact-practice { display:flex; margin:6px 12px; }
+  body.has-image #practice-guide:not([hidden]) ~ .compact-practice { display:none; }
+}
+@media (max-width:650px) {
+  #practice { padding:12px 14px 16px; }
+  .practice-layout { grid-template-columns:minmax(0, 1fr); gap:12px; }
+  .practice-preview { min-height:60px; gap:6px; }
+  .practice-preview img { max-height:30dvh; }
+  #practice label { margin-top:10px; }
+  #practice-guide { padding:8px 12px; gap:10px; }
+  #practice .button { padding:10px; }
+  header .private { margin:0 10px; text-align:center; }
+  .practice-pair { gap:5px; }
+}

@@ -13,7 +13,7 @@ export function sanitizeState(state) {
     if (value !== undefined) settings[key] = value;
   }
   if (settings.cropLeft >= settings.cropRight || settings.cropTop >= settings.cropBottom) return null;
-  for (const [key, valid] of Object.entries({ mode: ['value', 'color', 'chroma'], levels: [0, 2, 3, 4, 5, 7], palette: [0, 3, 5, 8, 12, 16], smoothing: ['source', 'channels'] })) {
+  for (const [key, valid] of Object.entries({ mode: ['value', 'color', 'chroma'], frame: ['free', 'landscape', 'portrait'], levels: [0, 2, 3, 4, 5, 7], palette: [0, 3, 5, 8, 12, 16], smoothing: ['source', 'channels'] })) {
     if (state.settings[key] !== undefined && !valid.includes(state.settings[key])) return null;
     if (state.settings[key] !== undefined) settings[key] = state.settings[key];
   }

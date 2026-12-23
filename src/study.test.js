@@ -22,6 +22,17 @@ test('framing maps crop, quarter turns and flip to known original pixels', () =>
   }
 });
 
+test('panel framing centers either orientation inside the crop and survives saved adjustments', () => {
+  const data = pixels(Array.from({ length: 49 }, (_, i) => [i, 0, 0]));
+  const frame = name => sanitizeState({ settings: { frame: name } }).settings;
+  const wide = transformImage(data, 7, 7, frame('landscape'));
+  assert.deepEqual([wide.width, wide.height, wide.data[0], wide.data.at(-4)], [7, 5, 7, 41]);
+  const tall = transformImage(data, 7, 7, frame('portrait'));
+  assert.deepEqual([tall.width, tall.height, tall.data[0], tall.data.at(-4)], [5, 7, 1, 47]);
+  const corner = transformImage(data, 7, 7, { ...frame('portrait'), cropLeft: 99, cropTop: 99 });
+  assert.deepEqual([corner.width, corner.height, corner.data[0]], [1, 1, 48]);
+});
+
 test('source median always selects an RGB neighbor at the middle value rank, including image edges', () => {
   const width = 7, height = 5;
   const data = pixels(Array.from({ length: width * height }, (_, i) => [(i * 79) % 256, (i * 31) % 256, (i * 17) % 256]));
